@@ -1,0 +1,19 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 105
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = [
+    "B008",   # FastAPI idiomatic Depends()/Query() in route parameter defaults
+    "E501",   # Descriptive clinical policy prose & mock text excerpts
+]
+
+[tool.ruff.lint.per-file-ignores]
+"alembic/versions/*.py" = ["E501"]
+"scripts/*.py" = ["E402"]
+"tests/conftest.py" = ["E402"]
