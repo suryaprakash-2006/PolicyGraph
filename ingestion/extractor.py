@@ -73,6 +73,10 @@ _PUB_DATE_RE = re.compile(
     r"\s+\d{1,2},?\s+\d{4}|\d{1,2}/\d{1,2}/\d{4})",
     re.I,
 )
+_POLICY_NUMBER_RE = re.compile(
+    r"(?:Policy\s+Number|Policy\s+No\.?|Policy\s+#)[\s.:#\-]{1,12}([A-Z0-9][A-Z0-9.\-/]{3,30})",
+    re.I,
+)
 _PROPRIETARY_MARKERS = {
     "interqual": re.compile(r"\bInterQual\b", re.I),
     "mcg": re.compile(r"\bMCG\b|\bMilliman Care Guidelines\b", re.I),
@@ -122,6 +126,15 @@ def detect_policy_dates(text: str) -> tuple[str | None, str | None]:
         pub_iso = _parse_date_to_iso(pub_match.group(1))
 
     return pub_iso, eff_iso
+
+
+def detect_policy_number(text: str) -> str | None:
+    """Best-effort extraction of the published policy number from header text."""
+    match = _POLICY_NUMBER_RE.search(text[:4000])
+    if not match:
+        return None
+    candidate = match.group(1).strip().rstrip(".,;:")
+    return candidate if len(candidate) >= 4 else None
 
 
 def detect_proprietary_markers(text: str) -> list[str]:
@@ -253,6 +266,12 @@ def _extract_pdf_tables(pdf_path: Path) -> dict[int, list[ExtractedTable]]:
                     ]
                     if not norm_rows:
                         continue
+                    # Skip 1-row decorative banner/header frames (e.g., ['', 'Payer Title', ''])
+                    # that pdfplumber detects as tables around PDF page titles.
+                    if len(norm_rows) == 1:
+                        non_empty = [c for c in norm_rows[0] if c]
+                        if len(non_empty) <= 1 or len(norm_rows[0]) < 2:
+                            continue
                     headers = norm_rows[0]
                     body_rows = norm_rows[1:] if len(norm_rows) > 1 else []
                     parsed_tables.append(
@@ -421,7 +440,11 @@ def extract_pdf(
                 )
             )
 
-        detected_pub, detected_eff = detect_policy_dates("\n".join(all_header_text))
+        header_blob = "\n".join(all_header_text)
+        detected_pub, detected_eff = detect_policy_dates(header_blob)
+        detected_pol_num = detect_policy_number(header_blob)
+        if detected_pol_num:
+            base_kwargs["policy_number"] = detected_pol_num
         if total_chars == 0:
             status = "empty"
         elif empty_pages > 0 or any("unavailable" in w or "OCR failed" in w for w in warnings):

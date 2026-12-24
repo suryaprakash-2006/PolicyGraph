@@ -22,7 +22,7 @@ import {
   ComparisonStatusBadge,
   VerificationBadge,
 } from "../components/StatusBadge";
-import { ErrorPanel, LoadingPanel } from "../components/StatePanels";
+import { EmptyPanel, ErrorPanel, LoadingPanel } from "../components/StatePanels";
 
 const CELL_STYLES: Record<ComparisonStatus, string> = {
   comparable: "bg-emerald-50 border-emerald-200 text-emerald-950 hover:bg-emerald-100",
@@ -98,6 +98,22 @@ export function PayerComparisonPage() {
   };
 
   if (loading && !data) return <LoadingPanel label="Loading multi-payer comparison matrix..." />;
+  if (error && error.toLowerCase().includes("no matching policy comparison")) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Payer Comparison &amp; Heatmap</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Criterion-level comparison clearly distinguishing Comparable, Different, and Unknown cells.
+          </p>
+        </div>
+        <EmptyPanel
+          title="No verified cross-payer comparisons available yet"
+          message="Policy records are loaded, but Member 2 Modules 1–7 have not generated verified comparison bundles yet. Configure a valid GROQ_API_KEY locally and run the chunked reasoning pipeline to compare aligned commercial and Medicare baseline policies."
+        />
+      </div>
+    );
+  }
   if (error || !data) return <ErrorPanel message={error ?? "No comparison found."} onRetry={() => loadComparison()} />;
 
   const chartData = [

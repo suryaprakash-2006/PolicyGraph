@@ -31,6 +31,6 @@ class ReasoningGraphService:
         )
         if not graph:
             raise NotFoundError(
-                f"No Neo4j reasoning graph found for policy '{policy.policy_code}'."
+                f"No reasoning graph found for policy '{policy.policy_code}'."
             )
         return graph

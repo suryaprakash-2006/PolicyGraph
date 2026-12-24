@@ -8,6 +8,7 @@ import pymupdf as fitz
 
 from ingestion.extractor import (
     detect_policy_dates,
+    detect_policy_number,
     detect_proprietary_markers,
     extract_document,
     is_probable_heading,
@@ -154,6 +155,45 @@ def test_heading_and_date_helpers() -> None:
     _, eff_dots = detect_policy_dates("Effective Date .................... 7/15/2026")
     assert eff_dots == "2026-07-15"
     assert "mcg" in detect_proprietary_markers("Per MCG guidelines.")
+    assert detect_policy_number("Policy Number: 2026T0362SS\nEffective 12/01/2026") == "2026T0362SS"
+    assert detect_policy_number("Policy No. 2026T0009VV") == "2026T0009VV"
+    assert detect_policy_number("No number present here.") is None
+
+
+def test_extract_pdf_detects_policy_number_and_skips_banner_frame(tmp_path: Path) -> None:
+    pdf_path = tmp_path / "banner.pdf"
+    doc = fitz.open()
+    p1 = doc.new_page()
+    shape = p1.new_shape()
+    shape.draw_rect(fitz.Rect(40, 30, 550, 60))
+    shape.draw_line((150, 30), (150, 60))
+    shape.draw_line((440, 30), (440, 60))
+    shape.finish(color=(0, 0, 0), width=1)
+    shape.commit()
+    p1.insert_text((170, 50), "UnitedHealthcare Commercial Policy")
+    p1.insert_text(
+        (50, 100),
+        "Policy Number: 2026T0362SS\nEffective Date: December 1, 2026\nCOVERAGE RATIONALE\nCovered criteria text.",
+    )
+    doc.save(str(pdf_path))
+    doc.close()
+
+    ing = IngestionRecord(
+        policy_id="uhc-banner-001",
+        source_url="https://example.org/banner.pdf",
+        retrieval_date="2026-12-24",
+        content_type="application/pdf",
+        original_filename="banner.pdf",
+        local_path=str(pdf_path),
+        local_filename="uhc-banner-001__banner.pdf",
+        file_size_bytes=pdf_path.stat().st_size,
+        sha256_hash="b" * 64,
+        download_status="success",
+    )
+    ext = extract_document(_sample_source("uhc-banner-001"), ing)
+    assert ext.policy_number == "2026T0362SS"
+    assert ext.detected_effective_date == "2026-12-01"
+    assert ext.total_tables == 0
 
 
 def test_extract_cms_ncd_json(tmp_path: Path) -> None:

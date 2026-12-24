@@ -222,6 +222,7 @@ class PolicyExtractor:
                 timeout=self.config.timeout_seconds,
                 max_retries=0,  # Retries are managed explicitly by PolicyExtractor.
             )
+        self.last_usage: dict[str, int] | None = None
 
     def extract(
         self,
@@ -327,6 +328,15 @@ class PolicyExtractor:
             max_tokens=self.config.max_tokens,
             response_format=_build_response_format(response_format_mode),
         )
+        usage = getattr(response, "usage", None)
+        if usage is not None:
+            self.last_usage = {
+                "prompt_tokens": int(getattr(usage, "prompt_tokens", 0) or 0),
+                "completion_tokens": int(getattr(usage, "completion_tokens", 0) or 0),
+                "total_tokens": int(getattr(usage, "total_tokens", 0) or 0),
+            }
+        else:
+            self.last_usage = None
         choices = getattr(response, "choices", None) or []
         if not choices:
             raise ValueError("Groq response contained no choices.")

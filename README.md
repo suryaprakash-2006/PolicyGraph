@@ -8,7 +8,7 @@ Developed for **EXL × IIT Madras Shaastra 2027 — Data & AI Hackathon, Problem
 
 The system is designed to extract policy requirements with source-level evidence, connect requirements in a reasoning graph, evaluate supported conditions through a deterministic rule engine, compare comparable payer policies, and surface potential payment-integrity review leads.
 
-> **Project status:** Proposal / early development. Capabilities and integrations described here are planned unless explicitly marked implemented. No benchmark accuracy or real-world findings are claimed.
+> **Project status:** Integrated hackathon prototype on branch `feature/backend-dashboard`. Member 1 ingestion, section-aware chunking, Member 2 Modules 1–7, conservative M2→M3 translator/adapters, FastAPI backend, deterministic Payment Integrity Insight Engine, 3D landing page, and React dashboard are implemented and tested (`200/200` automated tests pass). In the 6-document real-data pilot, Module 1 live extraction succeeded (`6/6` via `qwen/qwen3.8-27b`), while live Modules 2–7 paused at Module 2 due to Groq individual quota limits (ready for teammates to resume). PostgreSQL, Docker, Neo4j, and Tesseract OCR are target deployment components not installed in the current local machine. No benchmark accuracy percentages are claimed prior to scoring a manually labelled reference set.
 
 ## Problem
 
@@ -171,20 +171,89 @@ PolicyGraph/
 
 This is a proposed structure, not a claim that these directories already exist.
 
-## Getting started
+## Getting started (local development)
 
-Implementation setup instructions will be added after the application skeleton, dependency files and environment configuration are committed.
+### Prerequisites
+- Python `3.12+`
+- Node.js `20+` and npm
+- Optional production services: PostgreSQL, Neo4j, Redis, Tesseract OCR, and a valid Groq API key (for live Member 2 extraction)
 
-Expected prerequisites:
-- Python (version to be pinned by the team)
-- Node.js and npm
-- PostgreSQL
-- Neo4j
-- Redis
-- Tesseract OCR
-- Groq API key
+### 1. Environment setup
+Copy `.env.example` to `.env` (gitignored — **never commit secrets or real API keys**):
 
-Never commit API keys, passwords, personal data or restricted policy documents. Use an untracked `.env` file and provide a sanitized `.env.example` when configuration is implemented.
+```powershell
+Copy-Item .env.example .env
+```
+
+Set `GROQ_API_KEY` locally via a masked prompt (do not paste keys into shared chats):
+
+```powershell
+$sec = Read-Host "Enter GROQ_API_KEY" -AsSecureString
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+$key = [Runtime.InteropServices.Marshal]::PtrToStringAuto($ptr)
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+$text = (Get-Content .env -Raw) -replace '(?m)^GROQ_API_KEY=.*$', "GROQ_API_KEY=$key"
+[IO.File]::WriteAllText((Resolve-Path .env).Path, $text, [Text.UTF8Encoding]::new($false))
+Remove-Variable key, sec, ptr, text
+```
+
+### 2. Run Backend & Frontend (Demo / Mock Mode)
+```powershell
+# Backend (FastAPI)
+Set-Location backend
+.\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
+
+# Frontend (Vite, separate terminal)
+Set-Location frontend
+$env:VITE_API_BASE_URL = "http://127.0.0.1:8000/api"
+npm run dev -- --port 5173
+```
+
+### 3. Run Real-Data Ingestion (Member 1)
+```powershell
+python -m ingestion.pipeline --registry data/source-registry/sources.json
+```
+
+For real-data backend file mode, set `MEMBER1_ADAPTER_MODE=file`, `MEMBER1_BUNDLES_PATH`, `MEMBER2_ADAPTER_MODE=file`, `MEMBER2_OUTPUTS_DIR`, and `AUTO_SEED_MOCK_DATA=false` (see [`docs/API_CONTRACTS.md`](docs/API_CONTRACTS.md)).
+
+### 4. Run Tests & Checks
+```powershell
+# Member 1 ingestion tests
+python -m pytest -q tests/ingestion
+
+# Member 2 + Chunker tests (using root requirements.txt venv)
+python -m pytest -q tests --ignore=tests/ingestion
+
+# Member 3 backend lint + tests
+Set-Location backend
+.\.venv\Scripts\ruff.exe check app tests scripts alembic
+.\.venv\Scripts\pytest.exe -q tests
+
+# Frontend checks
+Set-Location ..\frontend
+npm run typecheck
+npm run test
+npm run build
+```
+
+### 5. Submission Pack & Pilot Reports
+- [`submission/ARCHITECTURE.md`](submission/ARCHITECTURE.md)
+- [`submission/PROBLEM_SOLUTION.md`](submission/PROBLEM_SOLUTION.md)
+- [`submission/DEMO_SCRIPT.md`](submission/DEMO_SCRIPT.md)
+- [`submission/VALIDATION_REPORT.md`](submission/VALIDATION_REPORT.md)
+- [`submission/PRESENTATION_OUTLINE.md`](submission/PRESENTATION_OUTLINE.md)
+- [`submission/FINAL_EXECUTION_REPORT.md`](submission/FINAL_EXECUTION_REPORT.md)
+- [`docs/API_CONTRACTS.md`](docs/API_CONTRACTS.md)
+- [`docs/FULL_REAL_DATA_PILOT_REPORT.md`](docs/FULL_REAL_DATA_PILOT_REPORT.md)
+
+### Known limitations
+- Live Groq Modules 1–7 extraction requires a valid `gsk_...` key in local `.env`.
+- Member 2 currently outputs NetworkX `SerializedPolicyGraph` JSON (`graph_source="networkx_adapter"`), not live Neo4j persistence.
+- CMS LCD/Billing Article detail APIs require AMA/CPT license-agreement auth tokens (`HTTP 401`) and are intentionally not bypassed.
+- Local tests use SQLite in-memory/file fallback when PostgreSQL/Docker are unavailable.
+- No extraction accuracy/precision/recall score is claimed until the manually labelled 10–15 policy reference set is evaluated.
+
+Never commit API keys, passwords, personal data or restricted policy documents.
 
 ## Team workstreams
 

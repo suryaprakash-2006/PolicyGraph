@@ -761,6 +761,31 @@ def test_file_member2_adapter_error_handling(tmp_path: Path) -> None:
     )
     assert isinstance(configured, FileMember2Adapter)
 
+    # Configured directory without extractions.json -> unavailable ("not yet processed").
+    unproc_dir = tmp_path / "unproc_m2"
+    unproc_dir.mkdir()
+    unproc_adapter = FileMember2Adapter(unproc_dir)
+    unproc_health = unproc_adapter.health()
+    assert unproc_health.status == "unavailable"
+    assert "not yet processed" in (unproc_health.detail or "")
+
+    # Empty extractions.json -> degraded (never reports healthy ok on empty results).
+    empty_dir = tmp_path / "empty_m2"
+    empty_dir.mkdir()
+    (empty_dir / "extractions.json").write_text("[]", encoding="utf-8")
+    empty_health = FileMember2Adapter(empty_dir).health()
+    assert empty_health.status == "degraded"
+    assert "0 extraction(s)" in (empty_health.detail or "")
+
+    # Empty extractions.json + failed processing status log -> degraded with failure count.
+    (empty_dir / "pilot_processing_status.json").write_text(
+        json.dumps([{"policy_code": "P1", "status": "failed"}]),
+        encoding="utf-8",
+    )
+    failed_health = FileMember2Adapter(empty_dir).health()
+    assert failed_health.status == "degraded"
+    assert "1 document(s) failed" in (failed_health.detail or "")
+
 
 def test_end_to_end_m1_to_m2_to_m3_synthetic_pipeline_and_api(tmp_path: Path) -> None:
     m1_file = tmp_path / "m1_policy_bundles.json"

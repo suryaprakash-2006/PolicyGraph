@@ -68,7 +68,19 @@ export function VersionTimelinePage() {
       {loading ? (
         <LoadingPanel label="Loading version timeline..." />
       ) : error || !timeline ? (
-        <ErrorPanel message={error ?? "Timeline unavailable."} />
+        <ErrorPanel
+          message={error ?? "Timeline unavailable."}
+          onRetry={() => {
+            if (!policyId) return;
+            setLoading(true);
+            setError(null);
+            api
+              .getPolicyVersions(policyId)
+              .then((res) => setTimeline(res))
+              .catch((err) => setError(err instanceof Error ? err.message : "Failed to load timeline."))
+              .finally(() => setLoading(false));
+          }}
+        />
       ) : (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm text-xs">

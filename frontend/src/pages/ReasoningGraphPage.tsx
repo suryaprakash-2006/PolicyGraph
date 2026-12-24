@@ -163,6 +163,11 @@ export function ReasoningGraphPage() {
 
       {loading ? (
         <LoadingPanel label="Loading Policy Reasoning Graph..." />
+      ) : error && error.toLowerCase().includes("no reasoning graph found") ? (
+        <EmptyPanel
+          title="No reasoning graph generated yet for this policy"
+          message="Policy metadata is loaded, but Member 2 Module 5 (NetworkX Policy Reasoning Graph) has not generated a graph snapshot yet. Configure a valid GROQ_API_KEY locally and run Modules 1–5 to inspect nodes, rules, and evidence links."
+        />
       ) : error || !graph ? (
         <ErrorPanel message={error ?? "Graph not found."} />
       ) : (

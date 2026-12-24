@@ -260,15 +260,64 @@ class FileMember2Adapter(Member2AIEngineAdapter):
         )
 
     def health(self) -> HealthComponent:
-        if not self.outputs_dir.exists() or not (self.outputs_dir / "extractions.json").exists():
+        if not self.outputs_dir.exists():
             return HealthComponent(
                 status="unavailable",
-                detail=f"Member 2 outputs missing at '{self.outputs_dir}/extractions.json'.",
+                detail=f"Member 2 outputs directory missing: '{self.outputs_dir}'.",
+            )
+        extractions_path = self.outputs_dir / "extractions.json"
+        status_path = self.outputs_dir / "pilot_processing_status.json"
+        failed_summary = ""
+        if status_path.exists():
+            try:
+                status_rows = json.loads(status_path.read_text(encoding="utf-8"))
+                if isinstance(status_rows, list):
+                    failed = sum(
+                        1
+                        for row in status_rows
+                        if isinstance(row, dict) and str(row.get("status", "")).lower() == "failed"
+                    )
+                    if failed:
+                        failed_summary = f"; {failed} document(s) failed in processing status log"
+            except Exception:
+                failed_summary = "; processing status log unreadable"
+
+        if not extractions_path.exists():
+            if failed_summary:
+                return HealthComponent(
+                    status="degraded",
+                    detail=(
+                        f"Member 2 extractions.json missing at '{extractions_path}'"
+                        f"{failed_summary}."
+                    ),
+                )
+            return HealthComponent(
+                status="unavailable",
+                detail=(
+                    f"Member 2 outputs configured at '{self.outputs_dir}' but not yet processed "
+                    f"(missing '{extractions_path.name}')."
+                ),
             )
         try:
             items = self.fetch_extractions()
         except IntegrationUnavailableError as exc:
             return HealthComponent(status="degraded", detail=exc.message)
+        if not items:
+            return HealthComponent(
+                status="degraded",
+                detail=(
+                    f"Member 2 outputs at '{self.outputs_dir}' contain 0 extraction(s) "
+                    f"(empty results{failed_summary})."
+                ),
+            )
+        if failed_summary:
+            return HealthComponent(
+                status="degraded",
+                detail=(
+                    f"Loaded {len(items)} Member 2 extraction(s) from {self.outputs_dir} "
+                    f"(partial{failed_summary})."
+                ),
+            )
         return HealthComponent(
             status="mock" if self.is_mock else "ok",
             detail=(

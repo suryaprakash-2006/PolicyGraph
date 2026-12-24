@@ -55,7 +55,7 @@ export function PolicyExplorerPage() {
       <div>
         <h2 className="text-xl font-bold text-slate-900">Policy Explorer</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Search and inspect versioned commercial payer policies and illustrative CMS Medicare baselines.
+          Search and inspect versioned commercial payer policies and reference CMS Medicare baselines.
         </p>
       </div>
 
@@ -116,7 +116,7 @@ export function PolicyExplorerPage() {
                   <th className="px-4 py-3">Payer</th>
                   <th className="px-4 py-3">Service / Codes</th>
                   <th className="px-4 py-3">Version</th>
-                  <th className="px-4 py-3">Effective Date</th>
+                  <th className="whitespace-nowrap px-4 py-3">Effective Date</th>
                   <th className="px-4 py-3">Evidence</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
@@ -160,7 +160,7 @@ export function PolicyExplorerPage() {
                         {policy.version_count} snapshot{policy.version_count === 1 ? "" : "s"}
                       </p>
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-700 tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-700 tabular-nums">
                       {formatDate(policy.effective_date)}
                     </td>
                     <td className="px-4 py-3.5 text-xs font-semibold text-slate-800 tabular-nums">
