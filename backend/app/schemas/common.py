@@ -13,7 +13,7 @@ class ORMModel(BaseModel):
 
 
 class DataModeInfo(BaseModel):
-    member1_adapter: Literal["mock", "http"]
+    member1_adapter: Literal["mock", "http", "file"]
     member2_adapter: Literal["mock", "http"]
     mock_data_active: bool
     database_dialect: str

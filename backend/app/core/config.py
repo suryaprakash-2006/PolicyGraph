@@ -33,9 +33,10 @@ class Settings(BaseSettings):
     sql_echo: bool = False
 
     # Upstream integration adapter modes (Member 1 & Member 2)
-    member1_adapter_mode: Literal["mock", "http"] = "mock"
+    member1_adapter_mode: Literal["mock", "http", "file"] = "mock"
     member1_base_url: str = "http://localhost:8001"
     member1_timeout_seconds: float = 10.0
+    member1_bundles_path: str = "../data/processed/m1_policy_bundles.json"
 
     member2_adapter_mode: Literal["mock", "http"] = "mock"
     member2_base_url: str = "http://localhost:8002"

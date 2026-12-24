@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import json
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 import httpx
+from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.core.exceptions import IntegrationUnavailableError
@@ -101,10 +104,89 @@ class HttpMember1IngestionAdapter(Member1IngestionAdapter):
             return HealthComponent(status="unavailable", detail=f"{url} unreachable: {exc}")
 
 
+class FileMember1IngestionAdapter(Member1IngestionAdapter):
+    """File-based adapter reading Member 1's exported m1_policy_bundles.json array.
+
+    Enforces strict M1PolicyDocumentBundle validation: policies lacking a valid
+    effective_date or 64-char SHA-256 document_hash are never fabricated or promoted.
+    """
+
+    mode = "file"
+
+    def __init__(self, bundles_path: str | Path) -> None:
+        self.bundles_path = Path(bundles_path)
+
+    def _load_validated_bundles(self) -> list[M1PolicyDocumentBundle]:
+        if not self.bundles_path.exists():
+            raise IntegrationUnavailableError(
+                f"Member 1 bundle file not found at '{self.bundles_path}'. "
+                "Run `python -m ingestion.pipeline --registry data/source-registry/sources.json` first.",
+            )
+        try:
+            raw = json.loads(self.bundles_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            raise IntegrationUnavailableError(
+                f"Failed to read Member 1 bundle JSON at '{self.bundles_path}'.",
+                details={"error": str(exc)},
+            ) from exc
+
+        if not isinstance(raw, list):
+            raise IntegrationUnavailableError(
+                f"Expected a JSON array of M1PolicyDocumentBundle records in '{self.bundles_path}'.",
+            )
+
+        bundles: list[M1PolicyDocumentBundle] = []
+        for idx, item in enumerate(raw):
+            try:
+                bundle = M1PolicyDocumentBundle.model_validate(item)
+            except ValidationError as exc:
+                raise IntegrationUnavailableError(
+                    f"Invalid M1PolicyDocumentBundle at index {idx} in '{self.bundles_path}'. "
+                    "Records missing effective_date or valid SHA-256 hash cannot be ingested silently.",
+                    details={"errors": exc.errors()},
+                ) from exc
+            bundles.append(bundle)
+        return bundles
+
+    def fetch_policies(self) -> list[M1PolicyDocumentBundle]:
+        return self._load_validated_bundles()
+
+    def fetch_policy(self, policy_code: str) -> M1PolicyDocumentBundle | None:
+        for bundle in self._load_validated_bundles():
+            if bundle.policy_code == policy_code:
+                return bundle
+        return None
+
+    def health(self) -> HealthComponent:
+        if not self.bundles_path.exists():
+            return HealthComponent(
+                status="unavailable",
+                detail=(
+                    f"Bundle file missing: {self.bundles_path} "
+                    "(run `python -m ingestion.pipeline` to generate)."
+                ),
+            )
+        try:
+            bundles = self._load_validated_bundles()
+        except IntegrationUnavailableError as exc:
+            return HealthComponent(status="degraded", detail=exc.message)
+        version_count = sum(len(b.versions) for b in bundles)
+        has_mock = any(b.is_mock for b in bundles)
+        return HealthComponent(
+            status="mock" if has_mock else "ok",
+            detail=(
+                f"Loaded {len(bundles)} bundle(s), {version_count} version(s) "
+                f"from {self.bundles_path}"
+            ),
+        )
+
+
 def get_member1_adapter(settings: Settings) -> Member1IngestionAdapter:
     if settings.member1_adapter_mode == "http":
         return HttpMember1IngestionAdapter(
             base_url=settings.member1_base_url,
             timeout_seconds=settings.member1_timeout_seconds,
         )
+    if settings.member1_adapter_mode == "file":
+        return FileMember1IngestionAdapter(bundles_path=settings.member1_bundles_path)
     return MockMember1IngestionAdapter()
