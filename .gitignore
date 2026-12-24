@@ -35,6 +35,8 @@ uploads/
 *.log
 tmp/
 .temp/
+outputs/
+*.out.json
 
 # Editors / OS
 .vscode/

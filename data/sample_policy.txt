@@ -1,0 +1,44 @@
+[Page 1 | Section: Policy Header and Identification]
+Policy ID: CG-IMG-2026-014
+Insurance Payer: Apex Commercial Health Plan
+Policy Title: Clinical Coverage Guideline for Outpatient Lumbar Spine Magnetic Resonance Imaging (MRI)
+Procedure / Service: Lumbar Spine MRI (CPT 72148, 72149, 72158)
+Policy Version: v3.2
+Effective Date: 2026-01-01
+Source Document: apex_lumbar_mri_policy_2026.pdf
+
+[Page 1 | Section: Coverage Determination]
+Outpatient lumbar spine MRI is considered medically necessary and conditionally covered only when all clinical eligibility criteria and prior authorization requirements in this policy are satisfied.
+Discussion of imaging modalities or CPT codes in this guideline does not guarantee coverage outside the specified indications.
+Note: Medicare Local Coverage Determination (LCD) L34220 is cited solely for clinical background reference and is not binding on Apex Commercial Health Plan commercial plans.
+
+[Page 2 | Section: Clinical Criteria and Medical Necessity]
+To establish medical necessity for non-urgent outpatient lumbar spine MRI, the member must meet all of the following criteria:
+1. Required Symptoms: Persistent low back pain with radicular symptoms (radiating leg pain, numbness, or motor weakness) or neurogenic claudication.
+2. Symptom Duration: Symptoms must have persisted for >= 6 weeks without clinically meaningful improvement.
+3. Required Diagnoses: Documented clinical diagnosis of suspected lumbar radiculopathy (ICD-10 M54.16), spinal stenosis (ICD-10 M48.06), or suspected cauda equina syndrome.
+4. Previous Treatments Required: The member must have completed >= 6 weeks of conservative therapy, including at least two of the following: structured physical therapy, prescribed anti-inflammatory or analgesic medication, or activity modification, unless red-flag symptoms are present.
+5. Quantitative Clinical Thresholds: Baseline pain severity score must be >= 6 on a 10-point Visual Analog Scale (VAS), OR objective motor strength deficit <= 4/5 on physical examination.
+6. Clinical Recommendation (Non-Mandatory): Ordering clinicians should obtain plain lumbar radiographs prior to MRI when mechanical instability is suspected, although radiographs are not strictly required for coverage.
+
+[Page 3 | Section: Prior Authorization Requirements]
+Prior authorization is required for all elective and non-urgent outpatient lumbar spine MRI requests prior to scheduling the imaging study.
+Required Documentation:
+- Clinical office notes dated within the past 30 days documenting neurological examination findings.
+- Documentation of conservative therapy dates, modalities, and treatment response for >= 6 weeks.
+- Relevant ICD-10 diagnosis codes and requested CPT code.
+Authorization Exceptions:
+- Prior authorization is waived for emergency department evaluations or documented acute red-flag presentations (cauda equina syndrome, progressive motor deficit, suspected spinal infection, or acute spinal trauma).
+Note on Turnaround: Standard authorization determinations are issued within 5 business days; however, Section 4.B elsewhere states expedited requests are reviewed within 72 hours without specifying whether severe pain alone qualifies for expedited review.
+
+[Page 4 | Section: Exclusions and Limitations]
+The following situations are excluded and not covered under this policy:
+- Screening lumbar spine MRI in asymptomatic individuals.
+- Routine repeat lumbar spine MRI performed solely to monitor chronic uncomplicated low back pain without new or worsening neurological deficits.
+- Contraindication: MRI without MRI-conditional clearance in members with non-MRI-compatible ferromagnetic implants or non-conditional cardiac pacemakers.
+Special Exception: Repeat imaging within 12 months may be considered covered if the member has undergone lumbar spine surgery within the past 6 months and presents with recurrent radicular symptoms.
+
+[Page 5 | Section: Payment and Billing Conditions]
+Reimbursement is limited to 1 outpatient lumbar spine MRI per anatomical region per 12-month period unless a documented surgical follow-up exception applies.
+Billing Requirements: Claims must be submitted with the approved prior authorization reference number (unless emergency/red-flag waived), CPT code 72148, 72149, or 72158, and matching ICD-10 diagnosis code.
+Duplicate professional and technical component billing for the same date of service is not reimbursable.
