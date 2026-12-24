@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import {
   Activity,
   AlertCircle,
@@ -18,7 +18,7 @@ import { api } from "../api/client";
 import type { HealthResponse } from "../types/api";
 
 const NAV_ITEMS = [
-  { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
+  { to: "/dashboard", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/policies", label: "Policy Explorer", icon: FileText },
   { to: "/compare", label: "Payer Comparison", icon: Scale },
   { to: "/evidence", label: "Evidence Viewer", icon: FileSearch },
@@ -52,15 +52,15 @@ export function Layout() {
   const sidebarContent = (
     <div className="flex h-full flex-col bg-navy-800 text-slate-100">
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-white">
+        <Link to="/" className="flex items-center gap-2.5 group" title="Return to landing page">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-white transition-colors group-hover:bg-teal-500">
             <Activity className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
             <p className="text-sm font-semibold leading-tight text-white">PolicyGraph</p>
             <p className="text-[11px] font-medium tracking-wide text-teal-300">SENTINEL</p>
           </div>
-        </div>
+        </Link>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}

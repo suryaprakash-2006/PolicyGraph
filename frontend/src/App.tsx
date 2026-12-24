@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { LandingPage } from "./pages/LandingPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PolicyExplorerPage } from "./pages/PolicyExplorerPage";
 import { PayerComparisonPage } from "./pages/PayerComparisonPage";
@@ -13,8 +14,10 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<LandingPage />} />
+
         <Route element={<Layout />}>
-          <Route index element={<OverviewPage />} />
+          <Route path="dashboard" element={<OverviewPage />} />
           <Route path="policies" element={<PolicyExplorerPage />} />
           <Route path="compare" element={<PayerComparisonPage />} />
           <Route path="evidence" element={<EvidenceViewerPage />} />
@@ -25,8 +28,9 @@ export function App() {
           <Route path="versions" element={<VersionTimelinePage />} />
           <Route path="versions/:policyId" element={<VersionTimelinePage />} />
           <Route path="validation" element={<ValidationPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );

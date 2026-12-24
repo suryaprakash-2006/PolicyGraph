@@ -13,6 +13,18 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom", "react-router-dom"],
+          "charts-vendor": ["recharts"],
+          "flow-vendor": ["@xyflow/react"],
+          "three-vendor": ["three", "@react-three/fiber"],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: "jsdom",
