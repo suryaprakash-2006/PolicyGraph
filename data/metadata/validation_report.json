@@ -1,0 +1,119 @@
+{
+  "run_timestamp": "2026-12-23T19:06:37.403755+00:00",
+  "total_sources": 19,
+  "downloads_succeeded": 19,
+  "downloads_failed": 0,
+  "duplicates_detected": 0,
+  "extraction_counts": {
+    "success": 19
+  },
+  "tesseract_available": false,
+  "issues": [
+    {
+      "severity": "info",
+      "check_name": "proprietary_criteria_reference",
+      "policy_id": "uhc-bariatric-surgery-current",
+      "field": null,
+      "message": "Source references third-party/proprietary standards: cpt_copyright, interqual. Do not reproduce proprietary criteria text downstream."
+    },
+    {
+      "severity": "info",
+      "check_name": "proprietary_criteria_reference",
+      "policy_id": "uhc-sleep-studies-current",
+      "field": null,
+      "message": "Source references third-party/proprietary standards: cpt_copyright, interqual. Do not reproduce proprietary criteria text downstream."
+    },
+    {
+      "severity": "info",
+      "check_name": "proprietary_criteria_reference",
+      "policy_id": "uhc-genetic-hereditary-cancer-current",
+      "field": null,
+      "message": "Source references third-party/proprietary standards: cpt_copyright, interqual. Do not reproduce proprietary criteria text downstream."
+    },
+    {
+      "severity": "warning",
+      "check_name": "missing_metadata",
+      "policy_id": "uhc-proc-to-modifier-current",
+      "field": "effective_date",
+      "message": "effective_date not stated or auto-detected; excluded from strict M1->M3 bundle until verified."
+    },
+    {
+      "severity": "info",
+      "check_name": "proprietary_criteria_reference",
+      "policy_id": "uhc-proc-to-modifier-current",
+      "field": null,
+      "message": "Source references third-party/proprietary standards: cpt_copyright. Do not reproduce proprietary criteria text downstream."
+    },
+    {
+      "severity": "warning",
+      "check_name": "missing_metadata",
+      "policy_id": "uhc-modifier-reference-current",
+      "field": "effective_date",
+      "message": "effective_date not stated or auto-detected; excluded from strict M1->M3 bundle until verified."
+    },
+    {
+      "severity": "info",
+      "check_name": "proprietary_criteria_reference",
+      "policy_id": "uhc-modifier-reference-current",
+      "field": null,
+      "message": "Source references third-party/proprietary standards: cpt_copyright. Do not reproduce proprietary criteria text downstream."
+    },
+    {
+      "severity": "warning",
+      "check_name": "missing_metadata",
+      "policy_id": "aetna-cpb-0157-obesity-surgery",
+      "field": "effective_date",
+      "message": "effective_date not stated or auto-detected; excluded from strict M1->M3 bundle until verified."
+    },
+    {
+      "severity": "warning",
+      "check_name": "missing_metadata",
+      "policy_id": "aetna-cpb-0004-osa-adults",
+      "field": "effective_date",
+      "message": "effective_date not stated or auto-detected; excluded from strict M1->M3 bundle until verified."
+    },
+    {
+      "severity": "warning",
+      "check_name": "missing_metadata",
+      "policy_id": "aetna-cpb-0227-brca",
+      "field": "effective_date",
+      "message": "effective_date not stated or auto-detected; excluded from strict M1->M3 bundle until verified."
+    },
+    {
+      "severity": "warning",
+      "check_name": "missing_metadata",
+      "policy_id": "aetna-cpb-0236-spine-mri",
+      "field": "effective_date",
+      "message": "effective_date not stated or auto-detected; excluded from strict M1->M3 bundle until verified."
+    },
+    {
+      "severity": "warning",
+      "check_name": "missing_metadata",
+      "policy_id": "aetna-cpb-0743-spine-fusion",
+      "field": "effective_date",
+      "message": "effective_date not stated or auto-detected; excluded from strict M1->M3 bundle until verified."
+    },
+    {
+      "severity": "info",
+      "check_name": "proprietary_criteria_reference",
+      "policy_id": "cigna-mm-0051-bariatric",
+      "field": null,
+      "message": "Source references third-party/proprietary standards: cpt_copyright. Do not reproduce proprietary criteria text downstream."
+    },
+    {
+      "severity": "warning",
+      "check_name": "missing_metadata",
+      "policy_id": "cms-mln-006764-em",
+      "field": "effective_date",
+      "message": "effective_date not stated or auto-detected; excluded from strict M1->M3 bundle until verified."
+    }
+  ],
+  "limitations": [
+    "Only publicly accessible, non-login-gated documents were collected.",
+    "Some payer sites (e.g., Aetna JS-rendered CPBs, Cigna portals, CMS MCD ASPX pages) may block automated HTTP clients or require browser rendering; such cases are recorded honestly as failed/partial rather than bypassed or fabricated.",
+    "CMS LCD and Billing Article detail API endpoints (/v1/data/lcd, /v1/data/article) require AMA/CPT/CDT license-agreement auth tokens (HTTP 401) and were NOT bypassed. Public CMS NCD detail endpoints (including historical versions) and the CMS MLN E&M PDF were ingested directly.",
+    "Proprietary clinical guidelines (e.g., InterQual, MCG) and licensed CPT descriptions are never reproduced; code identifiers are referenced only where permitted.",
+    "Extracted policy text is preserved per page/section with SHA-256 provenance and requires Member 2 verification and human review before downstream benchmarking.",
+    "Tesseract OCR executable is not installed in this environment; OCR fallback is implemented in code but skipped with explicit warnings on scanned/low-text pages."
+  ]
+}
