@@ -66,7 +66,7 @@ _RANGE_RE = re.compile(
 )
 
 _FREQ_RE = re.compile(
-    r"(?P<count>\d+|once|twice)\s+(?:times?\s+)?(?:per|every|in)\s+(?:(?P<period>\d+)\s+)?(?P<unit>year|years|month|months|week|weeks|day|days)",
+    r"(?P<count>\d+|once|twice)\s+(?:times?\s+)?(?:per|every|in)\s+(?:(?P<period>\d+)\s+)?(?P<unit>years?|months?|weeks?|days?)",
     re.IGNORECASE,
 )
 
@@ -82,7 +82,7 @@ _EXPLICIT_NOT_RE = re.compile(
 
 _OR_RE = re.compile(r"\b(?:or|either)\b", re.IGNORECASE)
 _AND_RE = re.compile(r"\b(?:and|both|all of)\b", re.IGNORECASE)
-_CLAUSE_JOIN_RE = re.compile(r"\b(?:after|following|provided|when|with)\b", re.IGNORECASE)
+_CLAUSE_JOIN_RE = re.compile(r"\b(?:after|following|provided|when|with|for)\b", re.IGNORECASE)
 _CPT_HCPCS_RE = re.compile(r"\b(?:[A-Z]\d{4}|\d{5})\b")
 
 _CONSERVATIVE_TREATMENT_RE = re.compile(
@@ -204,6 +204,12 @@ class RuleBuilder:
         )
 
         # 1. Inspect child CLINICAL_METRIC nodes connected via HAS_THRESHOLD / HAS_DURATION
+        freq_span_text = ""
+        if rule_type == RuleType.PAYMENT_RULE:
+            fm = _FREQ_RE.search(_replace_number_words(orig_text))
+            if fm:
+                freq_span_text = fm.group(0).lower()
+
         metric_specs_seen: set[tuple[str, str, str]] = set()
         for rel in stmt_rels:
             if rel.relationship_type in {
@@ -213,10 +219,20 @@ class RuleBuilder:
                 target = nodes_by_id.get(rel.target_node_id)
                 if target is None or target.node_type != NodeType.CLINICAL_METRIC:
                     continue
+                spec = self._spec_from_metric_node(target, orig_text=orig_text)
+                if (
+                    freq_span_text
+                    and spec.is_duration
+                    and (
+                        spec.raw_expression.lower() in freq_span_text
+                        or spec.raw_expression.lower().rstrip("s") in freq_span_text
+                    )
+                ):
+                    # Denominator period of a frequency limit (e.g. "12 months" in "1 per 12 months")
+                    continue
                 if target.node_id not in source_node_ids:
                     source_node_ids.append(target.node_id)
                 source_rel_ids.append(rel.relationship_id)
-                spec = self._spec_from_metric_node(target, orig_text=orig_text)
                 self._append_spec_condition(
                     stmt_node,
                     target,

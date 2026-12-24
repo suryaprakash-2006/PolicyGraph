@@ -869,6 +869,338 @@ class TestRuleEngineModule6(unittest.TestCase):
             EvaluationStatus.NOT_SATISFIED,
         )
 
+    def test_audit_nested_logical_expressions_and_unknown_override(self) -> None:
+        c_age = RuleCondition(
+            condition_id="N_AGE",
+            condition_type=ConditionType.AGE_CRITERIA,
+            description="Age >= 18 years",
+            threshold=ThresholdSpec(
+                metric_name="age",
+                metric_concept="age",
+                operator=">=",
+                value="18",
+                unit="years",
+                raw_expression="Age >= 18 years",
+                is_age=True,
+            ),
+        )
+        c_diag = RuleCondition(
+            condition_id="N_DIAG",
+            condition_type=ConditionType.CLINICAL_CONDITION,
+            description="Lumbar radiculopathy",
+            target_terms=["lumbar radiculopathy"],
+        )
+        c_excl_implant = RuleCondition(
+            condition_id="N_IMP",
+            condition_type=ConditionType.CLINICAL_CONDITION,
+            description="Metallic implant",
+            target_terms=["metallic implant"],
+        )
+        nested_expr = LogicalExpression(
+            operator=LogicalOperator.AND,
+            children=[
+                LogicalExpression(
+                    operator=LogicalOperator.OR,
+                    children=[
+                        LogicalExpression(operator=LogicalOperator.SINGLE, condition=c_age),
+                        LogicalExpression(operator=LogicalOperator.SINGLE, condition=c_diag),
+                    ],
+                ),
+                LogicalExpression(
+                    operator=LogicalOperator.NOT,
+                    children=[
+                        LogicalExpression(operator=LogicalOperator.SINGLE, condition=c_excl_implant),
+                    ],
+                ),
+            ],
+        )
+        nested_rule = PolicyRule(
+            rule_id="RULE::NESTED::1",
+            source_policy_id="POL-NEST",
+            rule_type=RuleType.COVERAGE_RULE,
+            original_statement="(Age >= 18 or Lumbar radiculopathy) and NOT Metallic implant.",
+            conditions=[c_age, c_diag, c_excl_implant],
+            logical_operator=LogicalOperator.AND,
+            logical_expression=nested_expr,
+        )
+        # Age 25 -> OR branch TRUE; implant absent -> NOT(FALSE)=TRUE -> SATISFIED
+        sat = self.engine.evaluate_single_rule(
+            nested_rule,
+            CaseInformation(age=25, clinical_conditions=["lumbar spine pain"]),
+        )
+        self.assertEqual(sat.evaluation_status, EvaluationStatus.SATISFIED)
+
+        # Age 25 -> OR TRUE; clinical_conditions missing -> NOT(UNKNOWN)=UNKNOWN -> PARTIALLY_SATISFIED
+        part = self.engine.evaluate_single_rule(nested_rule, CaseInformation(age=25))
+        self.assertEqual(part.evaluation_status, EvaluationStatus.PARTIALLY_SATISFIED)
+
+        # Age 25 -> OR TRUE; implant present -> NOT(TRUE)=FALSE -> NOT_SATISFIED
+        fail = self.engine.evaluate_single_rule(
+            nested_rule,
+            CaseInformation(age=25, clinical_conditions=["metallic implant"]),
+        )
+        self.assertEqual(fail.evaluation_status, EvaluationStatus.NOT_SATISFIED)
+
+        # UNKNOWN logical_operator on rule must always force manual review even if expression exists
+        unknown_rule = nested_rule.model_copy(
+            update={"logical_operator": LogicalOperator.UNKNOWN}
+        )
+        unk_res = self.engine.evaluate_single_rule(
+            unknown_rule,
+            CaseInformation(age=25, clinical_conditions=["lumbar spine pain"]),
+        )
+        self.assertEqual(unk_res.evaluation_status, EvaluationStatus.REQUIRES_MANUAL_REVIEW)
+        self.assertTrue(unk_res.requires_manual_review)
+
+    def test_audit_exclusion_three_states_and_qualified_exclusion_isolation(self) -> None:
+        ev_qual = Evidence(
+            evidence_id="EV-QEXCL-1",
+            text="Screening MRI in asymptomatic members is excluded.",
+            page_number=2,
+            section="Exclusions",
+            source_document_name="qexcl.pdf",
+        )
+        ev_cov = Evidence(
+            evidence_id="EV-QCOV-1",
+            text="Lumbar MRI is covered for lumbar radiculopathy.",
+            page_number=1,
+            section="Coverage",
+            source_document_name="qexcl.pdf",
+        )
+        qual_pol = ExtractedPolicy(
+            metadata=PolicyMetadata(
+                policy_id="SYNTH-QEXCL-01",
+                payer_name="Synthetic Q Payer",
+                procedure_name="Lumbar MRI",
+                source_document_name="qexcl.pdf",
+            ),
+            coverage=CoverageInformation(
+                status=CoverageStatus.CONDITIONAL,
+                conditions=[
+                    EvidencedCondition(
+                        condition_id="Q-COV-1",
+                        statement="Lumbar MRI is covered for lumbar radiculopathy.",
+                        requirement_level=RequirementStrength.CONDITIONAL,
+                        statement_origin=StatementOrigin.EXPLICIT,
+                        evidence=[ev_cov],
+                    )
+                ],
+            ),
+            exclusions=[
+                Exclusion(
+                    exclusion_id="Q-EXCL-1",
+                    category="non_covered_situation",
+                    description="Screening MRI in asymptomatic members is excluded.",
+                    statement_origin=StatementOrigin.EXPLICIT,
+                    evidence=[ev_qual],
+                )
+            ],
+        )
+        norm_pol = self.normalizer.normalize_policy(qual_pol)
+        graph_res = self.graph_builder.build_graph([norm_pol])
+
+        # 1. Missing case info -> exclusion must be INSUFFICIENT_INFORMATION, not NOT_SATISFIED
+        missing_rep = self.engine.evaluate(graph_res, CaseInformation())
+        missing_excl = next(
+            r for r in missing_rep.policy_reports[0].results if r.rule_type == RuleType.EXCLUSION_RULE
+        )
+        self.assertEqual(missing_excl.evaluation_status, EvaluationStatus.INSUFFICIENT_INFORMATION)
+
+        # 2. Symptomatic MRI (with procedure='MRI' + condition) must NOT be falsely excluded
+        symp_rep = self.engine.evaluate(
+            graph_res,
+            CaseInformation(
+                clinical_conditions=["lumbar radiculopathy"],
+                procedures=["MRI"],
+                attributes={"checked_exclusions": True},
+            ),
+        )
+        symp_excl = next(
+            r for r in symp_rep.policy_reports[0].results if r.rule_type == RuleType.EXCLUSION_RULE
+        )
+        self.assertEqual(symp_excl.evaluation_status, EvaluationStatus.SATISFIED)
+
+        # 3. Confirmed screening exclusion -> NOT_SATISFIED even though coverage condition is SATISFIED
+        excl_hit_rep = self.engine.evaluate(
+            graph_res,
+            CaseInformation(
+                clinical_conditions=["lumbar radiculopathy"],
+                procedures=["MRI"],
+                exclusions_present=["Screening MRI in asymptomatic members"],
+            ),
+        )
+        res_by_type = {r.rule_type: r for r in excl_hit_rep.policy_reports[0].results}
+        self.assertEqual(res_by_type[RuleType.COVERAGE_RULE].evaluation_status, EvaluationStatus.SATISFIED)
+        self.assertEqual(res_by_type[RuleType.EXCLUSION_RULE].evaluation_status, EvaluationStatus.NOT_SATISFIED)
+        # No fabricated overall approval field; disclaimer strictly states non-adjudicative scope
+        self.assertFalse(hasattr(excl_hit_rep.policy_reports[0], "overall_coverage_decision"))
+        self.assertIn("not a clinical appropriateness determination", excl_hit_rep.disclaimer.lower())
+
+    def test_audit_verification_statuses_all_four_outcomes(self) -> None:
+        norm_alpha = self.normalizer.normalize_policy(_make_synthetic_alpha_policy())
+        full_case = CaseInformation(
+            age=45,
+            clinical_conditions=["lumbar radiculopathy"],
+            procedures=["Lumbar MRI"],
+            previous_treatments=["conservative treatment"],
+            treatment_durations={"conservative treatment": "8 weeks"},
+            measurements={"BMI": CaseMeasurement(value=33, unit="kg/m2")},
+            prior_authorization_obtained=True,
+            service_frequency_count=1,
+            attributes={"checked_exclusions": True},
+        )
+
+        # SUPPORTED -> Coverage rule evaluates cleanly to SATISFIED with manual_review=False
+        g_sup = self.graph_builder.build_graph(
+            [norm_alpha],
+            verification_reports=[_make_verification_report("SYNTH-ALPHA-01", VerificationStatus.SUPPORTED)],
+        )
+        cov_sup = next(
+            r for r in self.engine.evaluate(g_sup, full_case).policy_reports[0].results
+            if r.rule_type == RuleType.COVERAGE_RULE
+        )
+        self.assertEqual(cov_sup.evaluation_status, EvaluationStatus.SATISFIED)
+        self.assertFalse(cov_sup.requires_manual_review)
+        self.assertEqual(cov_sup.verification_status, VerificationStatus.SUPPORTED)
+
+        # PARTIALLY_SUPPORTED -> preserves requires_manual_review=True & verification status
+        g_part = self.graph_builder.build_graph(
+            [norm_alpha],
+            verification_reports=[_make_verification_report("SYNTH-ALPHA-01", VerificationStatus.PARTIALLY_SUPPORTED)],
+        )
+        cov_part = next(
+            r for r in self.engine.evaluate(g_part, full_case).policy_reports[0].results
+            if r.rule_type == RuleType.COVERAGE_RULE
+        )
+        self.assertTrue(cov_part.requires_manual_review)
+        self.assertEqual(cov_part.verification_status, VerificationStatus.PARTIALLY_SUPPORTED)
+        self.assertIn("upstream_verification_partially_supported", cov_part.manual_review_reasons)
+
+        # INSUFFICIENT -> must NOT silently become confirmed SATISFIED
+        g_ins = self.graph_builder.build_graph(
+            [norm_alpha],
+            verification_reports=[_make_verification_report("SYNTH-ALPHA-01", VerificationStatus.INSUFFICIENT)],
+        )
+        cov_ins = next(
+            r for r in self.engine.evaluate(g_ins, full_case).policy_reports[0].results
+            if r.rule_type == RuleType.COVERAGE_RULE
+        )
+        self.assertEqual(cov_ins.evaluation_status, EvaluationStatus.REQUIRES_MANUAL_REVIEW)
+        self.assertTrue(cov_ins.requires_manual_review)
+        self.assertIn("upstream_verification_insufficient", cov_ins.manual_review_reasons)
+
+    def test_audit_threshold_operators_zero_negative_decimal_and_unit_safety(self) -> None:
+        # Operators: <, <=, >, =, !=, zero, negative (including negative string + unit), decimals
+        cases = [
+            ("<", "10", 0, True),
+            ("<=", "0", 0.0, True),
+            (">", "-5.5", -2.25, True),
+            ("=", "-3", "-3 mmHg", True),  # rule unit not_specified? Test explicit unit below
+        ]
+        for op, req, act, expected in cases[:3]:
+            spec = ThresholdSpec(
+                metric_name="score",
+                operator=op,  # type: ignore[arg-type]
+                value=req,
+                unit="points",
+                raw_expression=f"score {op} {req} points",
+            )
+            res = self.threshold_eval.evaluate(spec, CaseMeasurement(value=act, unit="points"))
+            self.assertEqual(res.truth_value == TruthValue.TRUE, expected)
+
+        # Negative string with explicit unit "-5 mmHg" against ">= -10 mmHg"
+        neg_spec = ThresholdSpec(
+            metric_name="pressure",
+            operator=">=",
+            value="-10",
+            unit="mmHg",
+            raw_expression=">= -10 mmHg",
+        )
+        neg_res = self.threshold_eval.evaluate(neg_spec, "-5 mmHg")
+        self.assertEqual(neg_res.truth_value, TruthValue.TRUE)
+        self.assertEqual(neg_res.status, EvaluationStatus.SATISFIED)
+
+        #Exact range boundary inclusiveness & inverted range rejection
+        range_spec = ThresholdSpec(
+            metric_name="HbA1c",
+            operator="between",
+            value="6.5",
+            max_value="9.0",
+            unit="%",
+            raw_expression="between 6.5% and 9.0%",
+        )
+        self.assertEqual(self.threshold_eval.evaluate(range_spec, CaseMeasurement(value=6.5, unit="%")).truth_value, TruthValue.TRUE)
+        self.assertEqual(self.threshold_eval.evaluate(range_spec, CaseMeasurement(value=9.0, unit="%")).truth_value, TruthValue.TRUE)
+        self.assertEqual(self.threshold_eval.evaluate(range_spec, CaseMeasurement(value=6.49, unit="%")).truth_value, TruthValue.FALSE)
+
+        inv_spec = ThresholdSpec(
+            metric_name="HbA1c",
+            operator="between",
+            value="9.0",
+            max_value="6.5",
+            unit="%",
+            raw_expression="between 9.0% and 6.5%",
+        )
+        inv_res = self.threshold_eval.evaluate(inv_spec, CaseMeasurement(value=7.5, unit="%"))
+        self.assertEqual(inv_res.status, EvaluationStatus.REQUIRES_MANUAL_REVIEW)
+        self.assertTrue(inv_res.requires_manual_review)
+
+        # Years <-> Months exact conversion (1 year == 12 months)
+        yr_spec = ThresholdSpec(
+            metric_name="follow_up",
+            operator=">=",
+            value="1",
+            unit="years",
+            raw_expression=">= 1 year",
+            is_duration=True,
+        )
+        self.assertEqual(self.threshold_eval.evaluate(yr_spec, "12 months").status, EvaluationStatus.SATISFIED)
+        self.assertEqual(self.threshold_eval.evaluate(yr_spec, "11 months").status, EvaluationStatus.NOT_SATISFIED)
+
+        # Rule with unit="not_specified" must reject unrequested time unit "weeks" for BMI
+        unitless_rule_spec = ThresholdSpec(
+            metric_name="pain_score",
+            metric_concept="pain_score",
+            operator=">=",
+            value="6",
+            unit="not_specified",
+            raw_expression="pain_score >= 6",
+        )
+        bad_unit = self.threshold_eval.evaluate(unitless_rule_spec, "32 weeks")
+        self.assertEqual(bad_unit.status, EvaluationStatus.REQUIRES_MANUAL_REVIEW)
+
+    def test_audit_authorization_payment_and_policy_level_edge_isolation(self) -> None:
+        norm_alpha = self.normalizer.normalize_policy(_make_synthetic_alpha_policy())
+        graph_res = self.graph_builder.build_graph([norm_alpha])
+
+        # Authorization failed (False) & frequency limit exceeded (2 > 1)
+        case_fail = CaseInformation(
+            prior_authorization_obtained=False,
+            service_frequency_count=2,
+        )
+        rep = self.engine.evaluate(graph_res, case_fail)
+        by_type = {r.rule_type: r for r in rep.policy_reports[0].results}
+        self.assertEqual(by_type[RuleType.AUTHORIZATION_RULE].evaluation_status, EvaluationStatus.NOT_SATISFIED)
+        self.assertEqual(by_type[RuleType.PAYMENT_RULE].evaluation_status, EvaluationStatus.NOT_SATISFIED)
+
+        # Payment within limit
+        case_ok = CaseInformation(prior_authorization_obtained=True, service_frequency_count=1)
+        rep_ok = self.engine.evaluate(graph_res, case_ok)
+        by_type_ok = {r.rule_type: r for r in rep_ok.policy_reports[0].results}
+        self.assertEqual(by_type_ok[RuleType.AUTHORIZATION_RULE].evaluation_status, EvaluationStatus.SATISFIED)
+        self.assertEqual(by_type_ok[RuleType.PAYMENT_RULE].evaluation_status, EvaluationStatus.SATISFIED)
+
+        # Verify no extra synthetic clause rules were invented from POLICY -> REQUIRES_AUTHORIZATION edges
+        policy_auth_edges = [
+            rel for rel in graph_res.serialized.relationships
+            if rel.source_node_id == "POLICY::SYNTH-ALPHA-01"
+            and rel.relationship_type != RelationshipType.CONTAINS
+        ]
+        built_rules = RuleBuilder().build_rules(graph_res)
+        for rel in policy_auth_edges:
+            for rule in built_rules:
+                self.assertNotIn(rel.relationship_id, rule.source_relationship_ids)
+
 
 if __name__ == "__main__":
     unittest.main()

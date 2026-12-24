@@ -46,6 +46,27 @@ def _normalize_text(text: str) -> str:
     return _NON_ALNUM_RE.sub(" ", text.lower()).strip()
 
 
+_ANATOMICAL_QUALIFIERS = {
+    "lumbar",
+    "cervical",
+    "thoracic",
+    "sacral",
+    "cardiac",
+    "brain",
+    "cranial",
+    "knee",
+    "shoulder",
+    "hip",
+    "pelvis",
+    "abdomen",
+    "chest",
+    "left",
+    "right",
+    "bilateral",
+}
+_NEG_PREFIX_TOKENS = {"no", "not", "without", "non"}
+
+
 def _exact_phrase_match(target: str, candidate: str) -> bool:
     """Compare clinical terms conservatively without conflating distinct concepts."""
     norm_t = _normalize_text(target)
@@ -54,12 +75,16 @@ def _exact_phrase_match(target: str, candidate: str) -> bool:
         return False
     if norm_t == norm_c:
         return True
-    # Allow exact word-boundary token containment ONLY when distinguishing qualifiers
-    # (like type 1 vs type 2, hyper vs hypo, mri vs mra) are preserved.
     tokens_t = norm_t.split()
     tokens_c = norm_c.split()
-    if len(tokens_t) >= 2 and all(tok in tokens_c for tok in tokens_t):
-        # Ensure numeric qualifiers (1 vs 2) match identically if present in either
+    # Prevent conflating negated vs unnegated or conflicting anatomical/numeric qualifiers
+    if (_NEG_PREFIX_TOKENS & set(tokens_t)) != (_NEG_PREFIX_TOKENS & set(tokens_c)):
+        return False
+    anat_t = _ANATOMICAL_QUALIFIERS & set(tokens_t)
+    anat_c = _ANATOMICAL_QUALIFIERS & set(tokens_c)
+    if anat_t and anat_c and anat_t != anat_c:
+        return False
+    if len(norm_t) >= 2 and all(tok in tokens_c for tok in tokens_t):
         nums_t = [tok for tok in tokens_t if tok.isdigit()]
         nums_c = [tok for tok in tokens_c if tok.isdigit()]
         if nums_t == nums_c:

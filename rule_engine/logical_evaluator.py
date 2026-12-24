@@ -73,6 +73,18 @@ class LogicalEvaluator:
         """Evaluate a `PolicyRule`'s expression or flat condition list."""
         result_map = {item.condition_id: item for item in condition_results}
 
+        if not condition_results:
+            return LogicalEvaluationOutcome(
+                truth_value=TruthValue.UNKNOWN,
+                status=EvaluationStatus.REQUIRES_MANUAL_REVIEW,
+                explanation=(
+                    f"Rule '{rule.rule_id}' has no evaluable structured conditions derived "
+                    "from the policy graph."
+                ),
+                requires_manual_review=True,
+                review_reasons=["no_evaluable_conditions"],
+            )
+
         if rule.logical_operator == LogicalOperator.UNKNOWN:
             return LogicalEvaluationOutcome(
                 truth_value=TruthValue.UNKNOWN,
@@ -87,18 +99,6 @@ class LogicalEvaluator:
 
         if rule.logical_expression is not None:
             return self.evaluate_expression(rule.logical_expression, result_map)
-
-        if not condition_results:
-            return LogicalEvaluationOutcome(
-                truth_value=TruthValue.UNKNOWN,
-                status=EvaluationStatus.REQUIRES_MANUAL_REVIEW,
-                explanation=(
-                    f"Rule '{rule.rule_id}' has no evaluable structured conditions derived "
-                    "from the policy graph."
-                ),
-                requires_manual_review=True,
-                review_reasons=["no_evaluable_conditions"],
-            )
 
         return self._combine_Flat(rule.logical_operator, condition_results)
 
