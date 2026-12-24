@@ -431,6 +431,15 @@ class DifferenceExtractor:
             or "excluded" in text_b.lower()
         )
 
+        # Authorization polarity & documentation differences
+        docs_a = {kw for kw in _DOC_KEYWORDS if kw in text_a.lower()}
+        docs_b = {kw for kw in _DOC_KEYWORDS if kw in text_b.lower()}
+        auth_req_a = bool(_AUTH_REQ_RE.search(text_a))
+        auth_no_a = bool(_AUTH_NOT_REQ_RE.search(text_a))
+        auth_req_b = bool(_AUTH_REQ_RE.search(text_b))
+        auth_no_b = bool(_AUTH_NOT_REQ_RE.search(text_b))
+        authorization_polarity_conflict = (auth_req_a and auth_no_b) or (auth_no_a and auth_req_b)
+
         if (eff_pos_a and eff_neg_b) or (eff_neg_a and eff_pos_b):
             explicit_negation_conflict = True
             if is_exclusion_involved or (eff_pos_a and eff_neg_b) or (eff_neg_a and eff_pos_b):
@@ -443,19 +452,14 @@ class DifferenceExtractor:
                 differences.append(
                     "Direct coverage/exclusion polarity difference: one statement authorizes/covers while the other excludes or denies."
                 )
-        elif pair.match_result is not None and pair.match_result.requirement_comparison.negation_mismatch:
+        elif (
+            pair.match_result is not None
+            and pair.match_result.requirement_comparison.negation_mismatch
+            and not authorization_polarity_conflict
+        ):
             explicit_negation_conflict = True
             categories.append(DifferenceCategory.COVERAGE_DIFFERENCE)
             differences.append("Negation difference detected between compared statements.")
-
-        # Authorization polarity & documentation differences
-        docs_a = {kw for kw in _DOC_KEYWORDS if kw in text_a.lower()}
-        docs_b = {kw for kw in _DOC_KEYWORDS if kw in text_b.lower()}
-        auth_req_a = bool(_AUTH_REQ_RE.search(text_a))
-        auth_no_a = bool(_AUTH_NOT_REQ_RE.search(text_a))
-        auth_req_b = bool(_AUTH_REQ_RE.search(text_b))
-        auth_no_b = bool(_AUTH_NOT_REQ_RE.search(text_b))
-        authorization_polarity_conflict = (auth_req_a and auth_no_b) or (auth_no_a and auth_req_b)
         if authorization_polarity_conflict:
             categories.append(DifferenceCategory.AUTHORIZATION_DIFFERENCE)
             differences.append(
@@ -927,8 +931,8 @@ class DifferenceExtractor:
 
         priority = [
             DifferenceCategory.EXCLUSION_DIFFERENCE,
-            DifferenceCategory.COVERAGE_DIFFERENCE,
             DifferenceCategory.AUTHORIZATION_DIFFERENCE,
+            DifferenceCategory.COVERAGE_DIFFERENCE,
             DifferenceCategory.DURATION_DIFFERENCE,
             DifferenceCategory.THRESHOLD_DIFFERENCE,
             DifferenceCategory.ELIGIBILITY_DIFFERENCE,
