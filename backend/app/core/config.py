@@ -38,9 +38,10 @@ class Settings(BaseSettings):
     member1_timeout_seconds: float = 10.0
     member1_bundles_path: str = "../data/processed/m1_policy_bundles.json"
 
-    member2_adapter_mode: Literal["mock", "http"] = "mock"
+    member2_adapter_mode: Literal["mock", "http", "file"] = "mock"
     member2_base_url: str = "http://localhost:8002"
     member2_timeout_seconds: float = 10.0
+    member2_outputs_dir: str = "../data/processed/member2"
 
     # Neo4j connection metadata (owned by Member 2; used only as reference metadata)
     neo4j_uri: str = "bolt://localhost:7687"

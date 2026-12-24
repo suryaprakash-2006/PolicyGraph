@@ -1,4 +1,10 @@
 groq>=0.37.0
 pydantic>=2.10.0
 python-dotenv>=1.0.0
+numpy>=1.26
+networkx>=3.2
 pytest>=8.0.0
+
+# Optional: enables neural embeddings in semantic_matching/similarity_calculator.py
+# (lazy-loaded with deterministic offline cosine fallback when absent).
+# sentence-transformers>=3.0.0

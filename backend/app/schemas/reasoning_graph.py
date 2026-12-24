@@ -57,7 +57,7 @@ class ReasoningGraphOut(BaseModel):
     payer_name: str
     version_label: str | None = None
     neo4j_graph_id: str
-    graph_source: Literal["neo4j", "mock_adapter"]
+    graph_source: Literal["neo4j", "networkx_adapter", "mock_adapter"]
     nodes: list[GraphNodeOut]
     edges: list[GraphEdgeOut]
     provenance_note: str

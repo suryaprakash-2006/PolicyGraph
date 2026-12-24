@@ -284,7 +284,7 @@ export interface ReasoningGraphOut {
   payer_name: string;
   version_label: string | null;
   neo4j_graph_id: string;
-  graph_source: "neo4j" | "mock_adapter";
+  graph_source: "neo4j" | "networkx_adapter" | "mock_adapter";
   nodes: GraphNodeOut[];
   edges: GraphEdgeOut[];
   provenance_note: string;

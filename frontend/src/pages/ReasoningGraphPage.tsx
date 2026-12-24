@@ -140,10 +140,22 @@ export function ReasoningGraphPage() {
           </div>
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] text-slate-500">
-              Neo4j ref: {graph.neo4j_graph_id}
+              Graph ref: {graph.neo4j_graph_id}
             </span>
-            <Badge tone={graph.graph_source === "neo4j" ? "emerald" : "amber"}>
-              {graph.graph_source === "neo4j" ? "Live Neo4j" : "Mock Adapter"}
+            <Badge
+              tone={
+                graph.graph_source === "neo4j"
+                  ? "emerald"
+                  : graph.graph_source === "networkx_adapter"
+                  ? "sky"
+                  : "amber"
+              }
+            >
+              {graph.graph_source === "neo4j"
+                ? "Live Neo4j"
+                : graph.graph_source === "networkx_adapter"
+                ? "NetworkX Adapter"
+                : "Mock Adapter"}
             </Badge>
           </div>
         </div>
